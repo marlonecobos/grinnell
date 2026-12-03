@@ -82,8 +82,8 @@ interpolation <- function(ellipsoid_model, suitability_threshold = 5,
       ## interpolation of PCs
       pc_inter <- list()
       for (j in 1:3) {
-        pc_inter[[j]] <- (current_variables[[j]] * (1 - spot_val)) +
-          (projection_variables[[j]] * spot_val)
+        pc_inter[[j]] <- (current_variables[[j]] * spot_val) +
+          (projection_variables[[j]] * (1 - spot_val))
       }
       pc_inter <- terra::rast(pc_inter)
 
@@ -174,5 +174,6 @@ interpolation_values <- function(simulation_period = 140, transition_to_lgm = 13
   pos_scenarios <- seq(0, (simulation_period * 1000) - 1, scenario_span * 1000)
   pos_scenarios[1] <- 1
 
-  return(list(climate_prop = types_clim, scenario_position = pos_scenarios))
+  return(list(climate_prop = types_clim,
+              scenario_position = rev(pos_scenarios)))
 }
