@@ -201,66 +201,64 @@ which_accessed <- function(colonized_cells, angle_distance, layer_dim) {
 
 
 # runs simulation steps to update accessed areas
-dispersal_steps <- function(colonized_matrix, suitability_matrix, disperser_rules,
-                            proportion_to_disperse = 1, sampling_rule = "random",
-                            dispersal_kernel = "normal", kernel_spread = 1,
-                            set_seed = 1) {
-
-  # initial tests
+dispersal_steps <- function(colonized_matrix, suitability_matrix,
+                            disperser_rules, proportion_to_disperse = 1,
+                            sampling_rule = c("random", "suitability"),
+                            dispersal_kernel = c("normal", "log_normal"),
+                            kernel_spread = 1, set_seed = NULL) {
+  # initial checks
   if (missing(colonized_matrix)) {
-    stop("Argument 'colonized_matrix' must be defined")
+    stop("Argument 'colonized_matrix' must be defined.")
   }
   if (missing(suitability_matrix)) {
-    stop("Argument 'suitability_matrix' must be defined")
+    stop("Argument 'suitability_matrix' must be defined.")
   }
   if (missing(disperser_rules)) {
-    stop("Argument 'disperser_rules' must be defined")
+    stop("Argument 'disperser_rules' must be defined.")
   }
-  if (!dispersal_kernel %in% c("normal", "log_normal")) {
-    stop("Argument 'dispersal_kernel' not valid")
-  }
-  if (!sampling_rule %in% c("random", "suitability")) {
-    stop("Argument 'sampling_rule' is not valid")
-  }
+  sampling_rule <- match.arg(sampling_rule)
+  dispersal_kernel <- match.arg(dispersal_kernel)
 
-  # data preparation
-  colonized_cells <- which_colonized(colonized_matrix, suitability_matrix,
-                                     proportion_to_disperse, sampling_rule,
-                                     set_seed)
-  Sv <- suitability_matrix[colonized_cells]
-  n_dispersers <- nd_sval(Sv, disperser_rules)
+  if (!is.null(set_seed)) set.seed(set_seed)
 
-  ## matrix dimensions
   layer_dim <- dim(colonized_matrix)
 
-  ## access matrix
-  access_matrix <- matrix(0, nrow = layer_dim[1], ncol = layer_dim[2])
+  # select colonized cells
+  colonized_cells <- which_colonized(
+    colonized_matrix, suitability_matrix,
+    proportion = proportion_to_disperse,
+    rule = sampling_rule, set_seed = NULL
+  )
 
-  ## maximum number of dispersers
-  Ndmax <- max(n_dispersers)
-
-  # loop to run simulation
-  for (l in 1:Ndmax) {
-    rl <- n_dispersers >= l
-    nv <- sum(rl)
-
-    ## angle and distance of movement
-    set_seed1 <- set_seed + l - 1
-    ad <- angle_distance(nv, dispersal_kernel, kernel_spread, set_seed1)
-
-    ## correcting C position according to n of dispersers
-    cpos <- colonized_cells[rl, ]
-    if (nv == 1) {
-      cpos <- matrix(cpos, 1)
-    }
-
-    ## new coordinates using old ones, angles and directions
-    rc_now <- which_accessed(cpos, ad, layer_dim)
-
-    access_matrix[rc_now] <- access_matrix[rc_now] + 1
+  if (nrow(colonized_cells) == 0) {
+    return(matrix(0L, nrow = layer_dim[1], ncol = layer_dim[2]))
   }
 
-  return(access_matrix)
+  # number of dispersers per colonized cell
+  Sv <- suitability_matrix[colonized_cells]
+  n_dispersers <- nd_sval(Sv, disperser_rules)
+  total_disp <- sum(n_dispersers)
+
+  if (total_disp == 0) {
+    return(matrix(0L, nrow = layer_dim[1], ncol = layer_dim[2]))
+  }
+
+  # expand colonized cells by their disperser counts (one row per disperser)
+  rep_idx <- rep.int(seq_len(nrow(colonized_cells)), times = n_dispersers)
+  cpos <- colonized_cells[rep_idx, , drop = FALSE]
+
+  # single vectorized draw for all dispersers
+  ad <- angle_distance(
+    n = total_disp, dispersal_kernel = dispersal_kernel,
+    kernel_spread = kernel_spread, set_seed = NULL
+  )
+  rc_now <- which_accessed(cpos, ad, layer_dim)
+
+  # count landings per cell (accurately handles duplicate landings)
+  lin_idx <- (rc_now[, 2] - 1L) * layer_dim[1] + rc_now[, 1]
+  counts <- tabulate(lin_idx, nbins = layer_dim[1] * layer_dim[2])
+
+  return(matrix(counts, nrow = layer_dim[1], ncol = layer_dim[2]))
 }
 
 
