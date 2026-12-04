@@ -85,17 +85,23 @@ initial_colonized <- function(data, base_layer, proportion = 1, rule = "random",
 # sample cells from suitable areas
 suitable_cells <- function(suit_layer, data = NULL) {
 
-  sp <- ifelse(is.null(data), "Species", as.character(data[1, 1]))
-
   if (is.null(data)) {
-    noz <- terra::as.data.frame(suit_layer, xy = TRUE)
-    noz <- noz[noz[, 3] > 0, ]
+    vals <- terra::values(suit_layer, mat = FALSE)
+    idx <- which(vals > 0)
 
-    return(data.frame(species = sp, longitude = noz[, 1], latitude = noz[, 2],
-                      suitability = noz[, 3]))
+    if (length(idx) == 0) {
+      stop("No suitable cells (> 0) found in 'suit_layer'.")
+    }
+
+    xy <- terra::xyFromCell(suit_layer, idx)
+
+    return(data.frame(species = "Species", longitude = xy[, 1],
+                      latitude = xy[, 2], suitability = vals[idx]))
   } else {
-    suit_bar <- terra::extract(suit_layer, data[, 2:3])[, 2]
-    tokeep <- suit_bar > 0 & !is.na(suit_bar)
+    sp <- as.character(data[1, 1])
+    suit_bar <- terra::extract(suit_layer, data[, 2:3, drop = FALSE],
+                               ID = FALSE)[[1]]
+    tokeep <- which(suit_bar > 0)
 
     if (sum(tokeep) == 0) {
       stop("None of the records lay in suitable areas to start the simulation.",
