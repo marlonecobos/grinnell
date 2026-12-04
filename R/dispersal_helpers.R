@@ -265,8 +265,10 @@ dispersal_steps <- function(colonized_matrix, suitability_matrix,
 
 # update A after dispersal step
 update_accessed <- function(accessed_matrix, accessed_matrix_now) {
-  whichA <- which(accessed_matrix_now > 0, arr.ind = TRUE)
-  accessed_matrix[whichA] <- accessed_matrix[whichA] + accessed_matrix_now[whichA]
+  idx <- which(accessed_matrix_now > 0)
+  if (length(idx) > 0) {
+    accessed_matrix[idx] <- accessed_matrix[idx] + accessed_matrix_now[idx]
+  }
 
   return(accessed_matrix)
 }
@@ -275,8 +277,9 @@ update_accessed <- function(accessed_matrix, accessed_matrix_now) {
 # update C after dispersal step
 update_colonized <- function(colonized_matrix, accessed_matrix,
                              suitability_matrix) {
-  whichC <- which(accessed_matrix > 0 & suitability_matrix > 0, arr.ind = TRUE)
-  colonized_matrix[whichC] <- colonized_matrix[whichC] + accessed_matrix[whichC]
-
+  idx <- which(accessed_matrix > 0 & suitability_matrix > 0)
+  if (length(idx) > 0) {
+    colonized_matrix[idx] <- colonized_matrix[idx] + accessed_matrix[idx]
+  }
   return(colonized_matrix)
 }
