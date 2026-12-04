@@ -32,25 +32,37 @@ set_loc <- function(coord, NW_vertex, cell_size) {
 # creates a matrix where all cells with records are set as 1 and the others as 0
 set_pop <- function(data, NW_vertex, layer_dim, cell_size,
                     proportion = 1, rule = "random", set_seed = 1) {
-  if (proportion == 1) {
-    samp <- data[, 2:3]
-  } else {
-    nr <- nrow(data)
-    n <- round(nr * proportion)
+  rule <- match.arg(rule)
 
-    set.seed(set_seed)
+  nr <- nrow(data)
+  C <- matrix(0L, nrow = layer_dim[1], ncol = layer_dim[2])
+  if (nr == 0) return(C)
+
+  if (proportion == 1) {
+    samp <- data[, 2:3, drop = FALSE]
+  } else {
+    n <- round(nr * proportion)
+    if (n == 0) return(C)
+
+    if (!is.null(set_seed)) set.seed(set_seed)
+
     if (rule == "random") {
-      samp <- data[sample(nr, n), 2:3]
+      idx <- sample(nr, n)
     } else {
-      samp <- data[sample(nr, n, prob = data[, 4]), 2:3]
+      probs <- data[, 4]
+      idx <- sample(nr, n, prob = probs)
     }
+    samp <- data[idx, 2:3, drop = FALSE]
   }
 
   cells <- set_loc(samp, NW_vertex, cell_size)
-  C <- matrix(data = 0, nrow = layer_dim[1], ncol = layer_dim[2])
 
-  for (i in 1:nrow(samp)) {
-    C[cells[i, 1], cells[i, 2]] <- 1
+  # keep only cells inside the matrix
+  valid <- cells[, 1] >= 1 & cells[, 1] <= layer_dim[1] &
+    cells[, 2] >= 1 & cells[, 2] <= layer_dim[2]
+
+  if (any(valid)) {
+    C[cells[valid, , drop = FALSE]] <- 1L
   }
 
   return(C)
