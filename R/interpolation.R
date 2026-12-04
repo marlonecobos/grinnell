@@ -80,12 +80,8 @@ interpolation <- function(ellipsoid_model, suitability_threshold = 5,
 
     if (!spot_val %in% c(0, 1)) {
       ## interpolation of PCs
-      pc_inter <- list()
-      for (j in 1:3) {
-        pc_inter[[j]] <- (current_variables[[j]] * spot_val) +
-          (projection_variables[[j]] * (1 - spot_val))
-      }
-      pc_inter <- terra::rast(pc_inter)
+      pc_inter <- (current_variables * spot_val) +
+        (projection_variables * (1 - spot_val))
 
       ## suitability projections
       suit_p <- predict_esuitability(ellipsoid_model = ellipsoid_model,
@@ -115,8 +111,6 @@ interpolation <- function(ellipsoid_model, suitability_threshold = 5,
               " not needed, using glacial or interglacial layers")
     }
   }
-
-  suit_name <- suit_name[rev(seq(1:length(suit_name)))]
 
   return(suit_name)
 }
