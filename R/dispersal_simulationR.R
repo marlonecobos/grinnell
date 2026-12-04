@@ -59,7 +59,7 @@
 #'
 #' @export
 #' @importFrom terra rast ext writeRaster as.matrix res nrow ncol
-#' @importFrom stats quantile runif rnorm rlnorm
+#' @importFrom stats quantile runif rnorm rlnorm rexp
 #' @importFrom utils read.csv write.csv write.table
 #'
 #' @rdname dispersal_simulationR
@@ -272,6 +272,10 @@ scenario_wise_simulation <- function(data, suit_layers, starting_proportion = 0.
                                      output_directory) {
 
   # initial values
+  if (length(dispersal_events) == 1) {
+    dispersal_events <- rep(dispersal_events, length(suit_layers))
+  }
+
   cur_layer <- terra::rast(suit_layers[length(suit_layers)])
   l_meta <- layer_metadata(cur_layer)
   layer_dim <- l_meta$layer_dim
@@ -481,6 +485,10 @@ event_wise_simulation <- function(data, suit_layers, starting_proportion = 0.5,
                                   raster_format = "GTiff", output_directory) {
 
   # initial values
+  if (length(dispersal_events) == 1) {
+    dispersal_events <- rep(dispersal_events, length(suit_layers))
+  }
+
   cur_layer <- terra::rast(suit_layers[length(suit_layers)])
   l_meta <- layer_metadata(cur_layer)
   layer_dim <- l_meta$layer_dim

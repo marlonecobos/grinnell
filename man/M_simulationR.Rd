@@ -63,7 +63,7 @@ used to simulate the movement of the species. Options are: "normal",
 "log_normal". Default = "normal".}
 
 \item{kernel_spread}{(numeric) standard deviation for the
-\code{dispersal_kernel}. Default = 2.}
+\code{dispersal_kernel}. Default = 1.}
 
 \item{max_dispersers}{(numeric) maximum number of dispersers that depart from
 each colonized pixel. Depending on suitability this number will decrease in

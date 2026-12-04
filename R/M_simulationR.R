@@ -39,7 +39,7 @@
 #' used to simulate the movement of the species. Options are: "normal",
 #' "log_normal". Default = "normal".
 #' @param kernel_spread (numeric) standard deviation for the
-#' \code{dispersal_kernel}. Default = 2.
+#' \code{dispersal_kernel}. Default = 1.
 #' @param max_dispersers (numeric) maximum number of dispersers that depart from
 #' each colonized pixel. Depending on suitability this number will decrease in
 #' less suitable areas.
@@ -228,19 +228,27 @@ M_simulationR <- function(data, current_variables, starting_proportion = 0.5,
     stop("At least 2 variables are needed in 'current_variables'")
   }
   if (project == TRUE) {
-    if (missing(projection_variables)) {
+    if (is.null(projection_variables)) {
       stop("If 'project' = TRUE, argument 'projection_variables' must be defined")
     }
-    if (terra::ext(current_variables) != terra::ext(projection_variables)) {
-      stop("'projection_variables' and 'current_variables' must have the same extent")
+    if (!terra::compareGeom(current_variables, projection_variables,
+                            stopOnError = FALSE)) {
+      stop(
+        "'projection_variables' and 'current_variables' must have the same ",
+        "extent, resolution, and projection"
+      )
     }
-    if (!all(names(current_variables) == names(projection_variables))) {
-      stop("Variable names in 'projection_variables' and 'current_variables' must bee the same")
+    if (!identical(names(current_variables), names(projection_variables))) {
+      stop("Variable names in 'projection_variables' and 'current_variables' must be the same")
     }
   }
   if (!is.null(barriers)) {
-    if (terra::ext(current_variables) != terra::ext(barriers)) {
-      stop("'barriers' and 'current_variables' must have the same extent")
+    if (!terra::compareGeom(current_variables, barriers,
+                            stopOnError = FALSE)) {
+      stop(
+        "'barriers' and 'current_variables' must have the same extent, ",
+        "resolution, and projection"
+      )
     }
   }
 
