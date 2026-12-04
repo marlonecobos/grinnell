@@ -31,7 +31,8 @@ set_loc <- function(coord, NW_vertex, cell_size) {
 
 # creates a matrix where all cells with records are set as 1 and the others as 0
 set_pop <- function(data, NW_vertex, layer_dim, cell_size,
-                    proportion = 1, rule = "random", set_seed = 1) {
+                    proportion = 1, rule = c("random", "suitability"),
+                    set_seed = 1) {
   rule <- match.arg(rule)
 
   nr <- nrow(data)
@@ -70,7 +71,8 @@ set_pop <- function(data, NW_vertex, layer_dim, cell_size,
 
 
 # generates an initial matrix with colonized cells according to a layer and points
-initial_colonized <- function(data, base_layer, proportion = 1, rule = "random",
+initial_colonized <- function(data, base_layer, proportion = 1,
+                              rule = c("random", "suitability"),
                               set_seed = 1) {
   l_meta <- layer_metadata(base_layer)
 
@@ -118,44 +120,57 @@ suitable_cells <- function(suit_layer, data = NULL) {
 
 # id cells that have been colonized in a matrix
 which_colonized <- function(colonized_matrix, suitability_matrix = NULL,
-                            proportion = 1, rule = "random", set_seed = 1) {
+                            proportion = 1, rule = c("random", "suitability"),
+                            set_seed = 1) {
+  rule <- match.arg(rule)
+
   if (!is.null(suitability_matrix)) {
-    colonized_cells <- which(colonized_matrix >= 1 & suitability_matrix > 0,
-                             arr.ind = TRUE)
+    idx <- which(colonized_matrix >= 1 & suitability_matrix > 0)
   } else {
-    colonized_cells <- which(colonized_matrix >= 1, arr.ind = TRUE)
+    if (proportion < 1 && rule == "weighted") {
+      stop("'suitability_matrix' is required when rule = 'suitability'.")
+    }
+    idx <- which(colonized_matrix >= 1)
+  }
+
+  n <- length(idx)
+  if (n == 0) {
+    res <- matrix(integer(0), nrow = 0, ncol = 2)
+    colnames(res) <- c("row", "col")
+    return(res)
   }
 
   if (proportion < 1) {
-    n <- nrow(colonized_cells)
     ns <- ceiling(n * proportion)
+    if (!is.null(set_seed)) set.seed(set_seed)
 
-    set.seed(set_seed)
     if (rule == "random") {
-      colonized_cells <- colonized_cells[sample(n, ns), ]
+      idx <- idx[sample.int(n, ns)]
     } else {
-      suit <- suitability_matrix[colonized_cells]
-      colonized_cells <- colonized_cells[sample(n, ns, prob = suit), ]
-    }
-
-    if (ns == 1) {
-      colonized_cells <- matrix(colonized_cells, ncol = 2)
-      colnames(colonized_cells) <- c("row", "col")
+      keys <- rexp(n) / suitability_matrix[idx]
+      idx <- idx[order(keys)[seq_len(ns)]]
     }
   }
+
+  colonized_cells <- arrayInd(idx, .dim = dim(colonized_matrix))
+  colnames(colonized_cells) <- c("row", "col")
 
   return(colonized_cells)
 }
 
 
 # derive angle and distance of a movement based on a dispersal kernel
-angle_distance <- function(n = 1, dispersal_kernel = "normal", kernel_spread = 1,
+angle_distance <- function(n = 1, dispersal_kernel = c("normal", "log_normal"),
+                           kernel_spread = 1,
                            set_seed = 1) {
-  set.seed(set_seed)
-  theta <- runif(n = n, min = 0, max = 2) * pi
+  dispersal_kernel <- match.arg(dispersal_kernel)
+
+  if (!is.null(set_seed)) set.seed(set_seed)
+
+  theta <- runif(n = n, min = 0, max = 2 * pi)
 
   if (dispersal_kernel == "normal") {
-    rad <- rnorm(n = n, mean = 0, sd = kernel_spread)
+    rad <- abs(rnorm(n = n, mean = 0, sd = kernel_spread))
   }
   if (dispersal_kernel == "log_normal") {
     rad <- rlnorm(n = n, meanlog = 0, sdlog = kernel_spread)
@@ -170,17 +185,18 @@ which_accessed <- function(colonized_cells, angle_distance, layer_dim) {
   d_lat <- round(angle_distance$distance * sin(angle_distance$angle))
   d_lon <- round(angle_distance$distance * cos(angle_distance$angle))
 
-  cond <- (colonized_cells[, 1] + d_lat) >= 1 &
-    (colonized_cells[, 1] + d_lat) < layer_dim[1] &
-    (colonized_cells[, 2] + d_lon) >= 1 &
-    (colonized_cells[, 2] + d_lon) < layer_dim[2]
+  new_row <- colonized_cells[, 1] + d_lat
+  new_col <- colonized_cells[, 2] + d_lon
 
-  rc_now <- cbind(
-    row <- ifelse(cond, colonized_cells[, 1] + d_lat, colonized_cells[, 1]),
-    col <- ifelse(cond, colonized_cells[, 2] + d_lon, colonized_cells[, 2])
-  )
+  out <- new_row < 1 | new_row > layer_dim[1] |
+    new_col < 1 | new_col > layer_dim[2]
 
-  return(rc_now)
+  if (any(out)) {
+    new_row[out] <- colonized_cells[out, 1]
+    new_col[out] <- colonized_cells[out, 2]
+  }
+
+  return(cbind(row = new_row, col = new_col))
 }
 
 
