@@ -102,12 +102,17 @@ replicate_stats <- function(list_replicates, base_matrix, layer, threshold) {
     var_A <- rep(0, length(mean_A))
   }
 
-  all_meanA <- mean_A[mean_A > 0]
-  threshold <- quantile(all_meanA, probs = threshold / 100)
-  if (threshold == max(all_meanA)) {
-    A_bin <- as.numeric(mean_A >= threshold)
+  all_meanA <- mean_A[!is.na(mean_A) & mean_A > 0]
+
+  if (length(all_meanA) == 0) {
+    A_bin <- rep(0, length(mean_A))
   } else {
-    A_bin <- as.numeric(mean_A > threshold)
+    thresh_val <- quantile(all_meanA, probs = threshold / 100)
+    if (thresh_val == max(all_meanA)) {
+      A_bin <- as.numeric(mean_A >= thresh_val)
+    } else {
+      A_bin <- as.numeric(mean_A > thresh_val)
+    }
   }
 
   layer_dim <- dim(base_matrix)
