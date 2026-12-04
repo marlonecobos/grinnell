@@ -148,6 +148,14 @@
 #' \code{stable_current}, \code{stable_lgm}, \code{transition_to_lgm},
 #' \code{lgm_to_current}, and \code{scenario_span}.
 #'
+#' When \code{project} = TRUE, if colonized areas lose overlap with suitable
+#' environments during a scenario transition, the simulation attempts one
+#' additional dispersal pulse and, if needed, retains the top 30% most suitable
+#' colonized cells from the previous scenario as refugia (see
+#' \code{\link{dispersal_simulationR}} for details). If all replicates go
+#' extinct in the following scenario, the simulation stops early and returns
+#' results up to the last completed scenario.
+#'
 #' @examples
 #' # data
 #' data("records", package = "grinnell")

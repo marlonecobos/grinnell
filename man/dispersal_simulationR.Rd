@@ -168,6 +168,20 @@ If a vector of values is defined in \code{dispersal_events}, the length of
 this vector must match the length of \code{suit_layers}, otherwise,
 the first element in \code{dispersal_events} will be used and a
 message will be printed.
+
+In multi-scenario simulations, if colonized cells in a replicate do not
+overlap with suitable areas when transitioning to a new scenario, a rescue
+mechanism is applied: first, one additional dispersal pulse is executed using
+suitability values from the previous scenario to test whether dispersers can
+reach newly suitable areas. If no overlap is achieved (or if the new scenario
+has no suitable cells), the top 30\% most suitable colonized cells from the
+previous scenario (at least one cell) are retained as surviving refugia
+populations for that scenario without further dispersal. If these refugia
+still do not overlap suitable areas in the subsequent scenario, the replicate
+is considered extinct. When all replicates go extinct, the simulation stops
+early, returns results up to the last completed scenario, and prints a
+message suggesting adjustments to suitability thresholds, dispersal
+parameters, or scenario interpolations.
 }
 \examples{
 # data
