@@ -1,23 +1,22 @@
 # dispersers according to values from suitability layer
 disperser_rules <- function(layer, max_dispersers) {
-  maxsuit <- max(layer[], na.rm = TRUE)
-  Nd_list <- seq(1, max_dispersers)
+  maxsuit <- terra::global(layer, "max", na.rm = TRUE)[[1]]
+  Nd_list <- seq_len(max_dispersers)
   incNd <- maxsuit / max_dispersers
-  S_list <- seq(incNd, maxsuit, incNd)
+  S_list <- seq(incNd, maxsuit, length.out = max_dispersers)
 
   return(list(Nd_list = Nd_list, S_list = S_list))
 }
 
 # defines number of dispersers according to suitability and rules
 nd_sval <- function(S_values, disperser_rules) {
-  S_list <- disperser_rules$S_list
-  Nd_list <- disperser_rules$Nd_list
-  sl <- c(0, S_list)
-  nd <- sapply(1:(length(sl)-1), function(i) {
-    ifelse(S_values > sl[i] & S_values <= sl[i+1], Nd_list[i], 0)
-  })
+  sl <- c(0, disperser_rules$S_list)
+  idx <- findInterval(S_values, sl, left.open = TRUE)
+  res <- numeric(length(S_values))
+  valid <- idx > 0 & idx <= length(disperser_rules$Nd_list)
+  res[valid] <- disperser_rules$Nd_list[idx[valid]]
 
-  return(apply(nd, 1, sum))
+  return(res)
 }
 
 
