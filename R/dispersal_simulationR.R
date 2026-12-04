@@ -301,6 +301,12 @@ scenario_wise_simulation <- function(data, suit_layers, starting_proportion = 0.
   list_acc <- list()
   list_col <- list()
 
+  in_refugia <- rep(FALSE, replicates)
+  extinct <- rep(FALSE, replicates)
+  S_prev <- NULL
+  stopped_early <- FALSE
+  last_scenario <- length(suit_layers)
+
   # simulation
   for (i in 1:length(suit_layers)) {
     message("  Scenario ", i, " of ", length(suit_layers), appendLF = FALSE)
@@ -321,21 +327,69 @@ scenario_wise_simulation <- function(data, suit_layers, starting_proportion = 0.
       } else {
         A <- matrix(list_acc[[j]], nrow = layer_dim[1], ncol = layer_dim[2])
         C <- matrix(list_col[[j]], nrow = layer_dim[1], ncol = layer_dim[2])
-        C[S == 0] <- 0
+
+        if (!extinct[j]) {
+          has_overlap <- any(C >= 1 & S > 0, na.rm = TRUE)
+
+          if (in_refugia[j]) {
+            if (!has_overlap) {
+              ### still no suitable overlap after refugia
+              extinct[j] <- TRUE
+              C[C > 0] <- 0
+            } else {
+              in_refugia[j] <- FALSE
+              C[S == 0] <- 0
+            }
+          } else if (!has_overlap) {
+            ### try one extra dispersal pulse from previous suitability
+            if (any(S > 0, na.rm = TRUE)) {
+              A_now <- dispersal_steps(
+                colonized_matrix = C, suitability_matrix = S_prev,
+                disperser_rules = d_rules, proportion_to_disperse,
+                sampling_rule, dispersal_kernel, kernel_spread, set_seed
+              )
+              A <- update_accessed(A, A_now)
+              C <- update_colonized(C, A_now, S)
+              has_overlap <- any(C >= 1 & S > 0, na.rm = TRUE)
+            }
+
+            if (has_overlap) {
+              C[S == 0] <- 0
+            } else {
+              # 2. Keep top 30% most suitable cells from previous scenario as refugia
+              prev_idx <- which(C >= 1 & S_prev > 0)
+              if (length(prev_idx) == 0) {
+                extinct[j] <- TRUE
+                C[C > 0] <- 0
+              } else {
+                n_keep <- max(1L, ceiling(length(prev_idx) * 0.3))
+                top_idx <- prev_idx[order(S_prev[prev_idx],
+                                          decreasing = TRUE)[seq_len(n_keep)]]
+                C[C > 0] <- 0
+                C[top_idx] <- 1L
+                in_refugia[j] <- TRUE
+              }
+            }
+          } else {
+            C[S == 0] <- 0
+          }
+        }
       }
 
-      ### simulation steps
-      for (k in 1:dispersal_events[i]) {
-        #### running steps according to dispersers
-        set_seed1 <- set_seed + ((k - 1) * 10)
-        A_now <- dispersal_steps(colonized_matrix = C, suitability_matrix = S,
-                                 disperser_rules = d_rules, proportion_to_disperse,
-                                 sampling_rule, dispersal_kernel, kernel_spread,
-                                 set_seed1)
+      ### simulation steps (skip if extinct or holding in refugia)
+      if (!extinct[j] && !in_refugia[j]) {
+        for (k in 1:dispersal_events[i]) {
+          #### running steps according to dispersers
+          set_seed1 <- set_seed + ((k - 1) * 10)
+          A_now <- dispersal_steps(colonized_matrix = C, suitability_matrix = S,
+                                   disperser_rules = d_rules,
+                                   proportion_to_disperse, sampling_rule,
+                                   dispersal_kernel, kernel_spread, set_seed1)
 
-        #### updating A and C
-        A <- update_accessed(A, A_now)
-        C <- update_colonized(C, A_now, S)
+          #### updating A and C
+          A <- update_accessed(A, A_now)
+          C <- update_colonized(C, A_now, S)
+        }
       }
 
       ### keeping replicates
@@ -343,6 +397,17 @@ scenario_wise_simulation <- function(data, suit_layers, starting_proportion = 0.
       list_col[[j]] <- c(C)
 
       message(" ", j, appendLF = FALSE)
+    }
+
+    if (all(extinct)) {
+      stopped_early <- TRUE
+      last_scenario <- i - 1
+      message("\nSimulation stopped at scenario ", i, " of ", length(suit_layers),
+              ": no suitable cells overlapped surviving refugia populations.",
+              "\nReturning results up to scenario ", last_scenario, ".",
+              "\nConsider adjusting 'suitability_threshold', 'kernel_spread', ",
+              "or scenario interpolation parameters.")
+      break
     }
 
     ### statistics an updates and correcting with suitability
@@ -400,13 +465,22 @@ scenario_wise_simulation <- function(data, suit_layers, starting_proportion = 0.
       }
     }
 
+    S_prev <- S
+
     message(" #")
+  }
+
+  if (stopped_early) {
+    skipped <- length(suit_layers) - last_scenario
+    ns <- ns - skipped
+    if (return %in% c("all", "accessed")) a_when <- a_when - skipped
+    if (return %in% c("all", "colonized")) c_when <- c_when - skipped
   }
 
   # returning results
   form1 <- rformat_type(raster_format)
 
-  summ <- list(Scenarios = length(suit_layers),
+  summ <- list(Scenarios = last_scenario,
                starting_proportion = starting_proportion,
                proportion_to_disperse = proportion_to_disperse,
                sampling_rule = sampling_rule,
