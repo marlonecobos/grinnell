@@ -26,7 +26,7 @@ set_loc <- function(coord, NW_vertex, cell_size) {
   loc_val <- cbind(row = NW_vertex[1] - coord[, 2],
                    column = coord[, 1] - NW_vertex[2])
 
-  return(round(loc_val / cell_size))
+  return(floor(loc_val / cell_size) + 1)
 }
 
 
