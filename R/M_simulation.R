@@ -262,7 +262,7 @@ M_simulation <- function(data, current_variables, barriers = NULL, project = FAL
     }
     pvar <- list.files(projection_variables, pattern = ".asc$", full.names = TRUE)
     lgmss <- terra::rast(pvar)
-    if (terra:ext(varss) != terra::ext(lgmss)) {
+    if (terra::ext(varss) != terra::ext(lgmss)) {
       stop("'projection_variables' and 'current_variables' must have the same extent")
     }
     if (!all(names(varss) == names(lgmss))) {
